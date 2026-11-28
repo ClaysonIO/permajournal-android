@@ -31,6 +31,9 @@ Built with Capacitor 8, React and IndexedDB. No backend server is required.
 - **Search.** The search button opens a page that finds entries by meaning
   as well as by exact words ("a walk by the sea" finds the day you wrote
   about the shore). It runs entirely on the phone. See [Search](#search).
+- **Reminders.** A daily notification to write, at 8 pm unless you change
+  it. Settings lets you move it, switch it off, or add more. See
+  [Reminders](#reminders).
 - **History.** The History page lists every entry in the database, newest
   first and grouped by month, with totals, your streak, and a quick text filter.
 
@@ -132,6 +135,52 @@ the device:
 - **Signing out** deletes the search index for every repository, including
   when unsynced entries are kept on the device.
 
+## Reminders
+
+Reminders are local notifications from
+[`@capacitor/local-notifications`](https://capacitorjs.com/docs/apis/local-notifications);
+nothing is sent from a server. The list (time and on/off for each) is kept in
+the app's preferences, starting with one reminder at 20:00, and each enabled
+reminder is a daily Android alarm that the plugin re-arms after a reboot.
+
+- Android 13 and newer ask for permission to show notifications. The app
+  asks once, the first time the journal opens, and again from Settings if a
+  reminder is on but notifications are not allowed.
+- The alarms are inexact, so a reminder can arrive a few minutes late. That
+  avoids Android's separate "Alarms & reminders" permission.
+- Tapping a reminder opens today. Opening the app clears reminders still in
+  the notification shade.
+
+## OpenRouter
+
+Settings → **AI (OpenRouter)** connects an [OpenRouter](https://openrouter.ai)
+account, so that a later version can have Claude or Gemini read photos.
+Nothing is sent to a model yet.
+
+- **Sign-in** is OpenRouter's OAuth PKCE flow: no client ID, secret or
+  server. The app opens `openrouter.ai/auth` in the browser. OpenRouter
+  redirects to `site/openrouter/` on the project page, which passes the
+  one-time code to the app through the `permajournal://openrouter` link. The
+  app trades the code, plus a verifier that never left the device, for an API
+  key. Pasting an existing key works too.
+- **The callback page** must be reachable, so the project page has to be
+  deployed (see [Releases and project page](#releases-and-project-page)). It
+  defaults to `https://claysonio.github.io/permajournal-android/openrouter/`;
+  a fork sets `VITE_OPENROUTER_CALLBACK_URL` (the repository variable
+  `PERMAJOURNAL_OPENROUTER_CALLBACK_URL` in CI). In `npm run dev` the app is
+  its own callback, which OpenRouter only accepts on `localhost:3000`:
+  `npx vite --port 3000`.
+- **The key** is stored in the app's preferences on the device and removed
+  by Disconnect or by signing out. It stays valid on OpenRouter until deleted
+  at <https://openrouter.ai/settings/keys>.
+- **Models.** The picker lists the Claude and Gemini models in OpenRouter's
+  live catalogue that accept images, newest first, and defaults to the newest
+  Claude Sonnet.
+- **Calling a model.** `askAboutImages({ prompt, images })` in
+  `src/lib/openrouter.ts` sends image blobs to the chosen model through
+  [`@openrouter/sdk`](https://www.npmjs.com/package/@openrouter/sdk), which is
+  loaded only when used.
+
 ## Logo
 
 The logo is a grid of days whose filled cells spell a "P". It's defined in
@@ -143,7 +192,7 @@ screens and `public/logo.svg`.
 
 ```sh
 npm install
-npm test            # merge, sync, photo/LFS, search tests (in-memory GitHub + LFS, fake IndexedDB)
+npm test            # merge, sync, photo/LFS, search, reminder, OpenRouter tests (in-memory GitHub + LFS, fake IndexedDB, fake OpenRouter)
 npm run dev         # browser preview; device-flow calls go through the Vite proxy
 npm run android:sync
 npm run android:open  # build/run from Android Studio
@@ -196,7 +245,9 @@ src/lib/auth.ts     Device-flow sign-in, stored session and repository
 src/lib/lfs.ts      Git LFS batch API client, pointer files, .gitattributes rule
 src/lib/photos.ts   Adding photos, on-demand LFS download and caching
 src/lib/http.ts     Native (CORS-free) HTTP for github.com and LFS storage
+src/lib/reminders.ts   Daily reminders: stored list, permission, Android alarms
+src/lib/openrouter.ts  OpenRouter sign-in (OAuth PKCE), stored key, vision-model client
 src/search/         On-device search: chunking, tokenizer, model, index, worker and its UI-side client
-site/               Project page for GitHub Pages (built by scripts/build-site.mjs)
+site/               Project page for GitHub Pages (built by scripts/build-site.mjs), and the OpenRouter sign-in callback page
 src/ui/             Search, Journal (month bar + editor), Photos (masonry + zoom viewer), Years, History, Settings, sign-in, repo picker
 ```

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Browser } from '@capacitor/browser';
 import type { Session } from '../lib/auth';
 import { ChevronLeft } from './icons';
+import { OpenRouterSection } from './OpenRouter';
+import { RemindersSection } from './Reminders';
 import { useSyncState, type Workspace } from './workspace';
 
 export function SettingsScreen(props: {
@@ -66,6 +68,8 @@ export function SettingsScreen(props: {
           </button>
         </div>
 
+        <RemindersSection />
+
         <h3 className="section">Journal repository</h3>
         <dl className="kv">
           <dt>Repository</dt>
@@ -83,6 +87,8 @@ export function SettingsScreen(props: {
             Switch repository
           </button>
         </div>
+
+        <OpenRouterSection />
 
         <h3 className="section">Account</h3>
         <p>

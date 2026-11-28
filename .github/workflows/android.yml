@@ -34,6 +34,8 @@ jobs:
         env:
           # Client ID of a GitHub OAuth App with Device Flow enabled (Settings → Variables).
           VITE_GITHUB_CLIENT_ID: ${{ vars.PERMAJOURNAL_OAUTH_CLIENT_ID }}
+          # Optional: where OpenRouter sign-in returns to. Defaults to this repository's project page.
+          VITE_OPENROUTER_CALLBACK_URL: ${{ vars.PERMAJOURNAL_OPENROUTER_CALLBACK_URL }}
       - run: npx cap sync android
 
       - uses: actions/setup-java@v4

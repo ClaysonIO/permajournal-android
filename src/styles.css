@@ -718,3 +718,82 @@ input:focus {
   border-radius: 3px;
   padding: 0 1px;
 }
+
+/* Settings: reminders and OpenRouter */
+.reminders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.reminder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.reminder input[type='time'] {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  padding: 8px 10px;
+}
+.reminder.off input[type='time'] {
+  color: var(--muted);
+}
+.reminder-note {
+  flex: 1;
+}
+.switch {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.switch span {
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--seg-empty);
+  transition: background 0.15s;
+}
+.switch span::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.15s;
+}
+.switch input:checked + span {
+  background: var(--accent);
+}
+.switch input:checked + span::after {
+  transform: translateX(18px);
+}
+.switch input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+select {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 8px;
+  max-width: 100%;
+}
+.kv dd select {
+  width: 100%;
+  min-width: 0;
+}

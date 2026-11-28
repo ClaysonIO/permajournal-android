@@ -13,6 +13,8 @@ import { PhotosScreen } from './Photos';
 import { handleBack } from './back';
 import { useWorkspace } from './workspace';
 import { destroySearchData } from '../search/client';
+import { disconnectOpenRouter } from '../lib/openrouter';
+import { clearDeliveredReminders, initReminders, onReminderTap } from '../lib/reminders';
 
 // Search is its own chunk, so it adds nothing to what loads at startup.
 const SearchScreen = lazy(() => import('./Search'));
@@ -37,6 +39,8 @@ export function App() {
     setBoot({ session, repo: session ? boot.repo : null });
     // Signing out always removes the search index, even when unsynced entries are kept.
     if (!session) await destroySearchData();
+    // ...and the OpenRouter key: signing out leaves no credentials on the device.
+    if (!session) await disconnectOpenRouter();
   };
   const setRepo = async (repo: SelectedRepo | null) => {
     await saveRepo(repo);
@@ -74,6 +78,7 @@ function Main(props: { session: Session; repo: SelectedRepo; onSwitchRepo: () =>
         hiddenAt.current = { at: Date.now(), day: todayKey() };
         return;
       }
+      void clearDeliveredReminders();
       const h = hiddenAt.current;
       if (h && (h.day !== todayKey() || Date.now() - h.at > RESET_TO_TODAY_AFTER_MS)) {
         setDate(todayKey());
@@ -81,6 +86,16 @@ function Main(props: { session: Session; repo: SelectedRepo; onSwitchRepo: () =>
       }
     });
     return () => void sub.then((s) => s.remove());
+  }, []);
+
+  // Reminders: ask for permission the first time and keep the alarms armed.
+  // Tapping one opens today.
+  useEffect(() => {
+    void initReminders().catch((e) => console.warn('Reminders could not be scheduled', e));
+    return onReminderTap(() => {
+      setDate(todayKey());
+      setScreen('journal');
+    });
   }, []);
 
   const screenRef = useRef(screen);
