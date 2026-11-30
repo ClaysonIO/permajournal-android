@@ -1,0 +1,59 @@
+name: Project page
+
+# Deploys the project page (site/) to GitHub Pages. It also carries the privacy
+# policy (site/privacy.html) that Google Play links to.
+# Needs Pages enabled once: Settings → Pages → Source: GitHub Actions.
+on:
+  # A change to the page itself goes live without waiting for an Android build.
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - scripts/build-site.mjs
+      - .github/workflows/site.yml
+  # The page shows the latest release, so it is rebuilt after every run of the
+  # Android workflow on main, which is what publishes releases.
+  workflow_run:
+    workflows: [Android APK]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time. If several wait, only the newest runs, and it reads
+# whichever release is latest by then, so the page never goes backwards.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Pull request builds publish no release, so there is nothing new to show.
+    # A failed Android run still deploys: the release is published before the
+    # Google Play upload, which can fail on its own.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          RELEASE="$(gh release view --json tagName,publishedAt,url,assets || true)" node scripts/build-site.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

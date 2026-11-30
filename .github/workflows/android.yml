@@ -1,8 +1,9 @@
 name: Android APK
 
 # Pull requests get a test build. Every push to main (in practice, every
-# merged pull request) also publishes a GitHub release with the APK, uploads
-# the signed bundle to Google Play and redeploys the project page.
+# merged pull request) also publishes a GitHub release with the APK and uploads
+# the signed bundle to Google Play. The project page is deployed by site.yml,
+# which runs after this workflow.
 on:
   push:
     branches: [main]
@@ -152,40 +153,3 @@ jobs:
           # state: it must be true only when Play says changes cannot be sent
           # for review automatically, and unset otherwise.
           changesNotSentForReview: ${{ vars.PLAY_CHANGES_NOT_SENT_FOR_REVIEW == 'true' }}
-
-  # The project page (site/) on GitHub Pages, showing the release just published.
-  # It also carries the privacy policy (site/privacy.html) that Google Play links to.
-  # Needs Pages enabled once: Settings → Pages → Source: GitHub Actions.
-  site:
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    # One deploy at a time. If several wait, only the newest runs, and it reads
-    # whichever release is latest by then, so the page never goes backwards.
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Build site
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          RELEASE="$(gh release view --json tagName,publishedAt,url,assets || true)" node scripts/build-site.mjs
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - id: deploy
-        uses: actions/deploy-pages@v4

@@ -161,9 +161,12 @@ pull request), and every manual run of the workflow on it, builds the APK and pu
 generated from the merged pull requests. The same number is the APK's
 `versionCode`, so each release installs over the previous one.
 
-The same workflow then deploys the project page in `site/` to GitHub Pages,
-with the latest release's version, date and download link filled in by
-`scripts/build-site.mjs`. The page includes the privacy policy
+A second workflow (`.github/workflows/site.yml`) deploys the project page in
+`site/` to GitHub Pages, with the latest release's version, date and download
+link filled in by `scripts/build-site.mjs`. It runs after each Android build on
+`main`, so the page shows the release just published, and on its own when a
+push to `main` changes `site/` or the build script. It can also be run by hand
+(**Actions → Project page → Run workflow**) without building the app. The page includes the privacy policy
 (`site/privacy.html`, published at `<page URL>/privacy.html`), which is the
 URL to give Google Play. Pages has to be enabled once: **Settings → Pages →
 Source: GitHub Actions**, and `main` has to be allowed to deploy under
