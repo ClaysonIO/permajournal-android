@@ -232,6 +232,7 @@ Repository variables:
 | --- | --- | --- |
 | `PLAY_TRACK` | `internal` | Track to publish to, e.g. `alpha` (closed testing) or `production` |
 | `PLAY_RELEASE_STATUS` | `completed` | `completed`, `draft`, `inProgress` or `halted` |
+| `PLAY_CHANGES_NOT_SENT_FOR_REVIEW` | `false` | Set to `true` only if the `play` job fails with "Changes cannot be sent for review automatically"; you then send each change for review from Play Console. Remove it if the job fails with "Changes are sent for review automatically". |
 
 ## Layout
 

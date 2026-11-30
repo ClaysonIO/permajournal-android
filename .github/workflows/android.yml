@@ -113,7 +113,8 @@ jobs:
 
   # Every merge into main ships the signed bundle to Google Play. The track
   # (default: internal) and release status (default: completed) can be changed
-  # with the PLAY_TRACK and PLAY_RELEASE_STATUS repository variables.
+  # with the PLAY_TRACK and PLAY_RELEASE_STATUS repository variables; see the
+  # README for PLAY_CHANGES_NOT_SENT_FOR_REVIEW.
   play:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -147,6 +148,10 @@ jobs:
           releaseFiles: app-release.aab
           tracks: ${{ vars.PLAY_TRACK || 'internal' }}
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+          # Play refuses the upload either way if this does not match the app's
+          # state: it must be true only when Play says changes cannot be sent
+          # for review automatically, and unset otherwise.
+          changesNotSentForReview: ${{ vars.PLAY_CHANGES_NOT_SENT_FOR_REVIEW == 'true' }}
 
   # The project page (site/) on GitHub Pages, showing the release just published.
   # It also carries the privacy policy (site/privacy.html) that Google Play links to.
