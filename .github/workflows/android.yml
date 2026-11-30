@@ -1,8 +1,8 @@
 name: Android APK
 
 # Pull requests get a test build. Every push to main (in practice, every
-# merged pull request) also publishes a GitHub release with the APK and
-# redeploys the project page.
+# merged pull request) also publishes a GitHub release with the APK, uploads
+# the signed bundle to Google Play and redeploys the project page.
 on:
   push:
     branches: [main]
@@ -50,7 +50,7 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/permajournal.jks"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/permajournal.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; this APK is signed with a throwaway key and won't install over previous builds."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; this APK is signed with a throwaway key and won't install over previous builds, and no release bundle is built."
           fi
 
       - name: Build APK
@@ -58,12 +58,36 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: permajournal-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      # Google Play takes a release bundle signed with the upload key, so this
+      # only runs when the keystore secret is present.
+      - name: Build release bundle
+        if: env.ANDROID_KEYSTORE_FILE != ''
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: env.ANDROID_KEYSTORE_FILE != ''
+        with:
+          name: permajournal-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/permajournal.jks"
 
       # The version is 1.0.<run number>, the same number the APK carries as
       # its versionCode, so each release installs over the one before.
@@ -87,7 +111,45 @@ jobs:
           NEWEST="$(gh release list --limit 100 --json tagName --jq '[.[].tagName | select(test("^v1\\.0\\.[0-9]+$")) | ltrimstr("v1.0.") | tonumber] | max')"
           gh release edit "v1.0.$NEWEST" --latest
 
+  # Every merge into main ships the signed bundle to Google Play. The track
+  # (default: internal) and release status (default: completed) can be changed
+  # with the PLAY_TRACK and PLAY_RELEASE_STATUS repository variables.
+  play:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: play-publish
+      cancel-in-progress: false
+    steps:
+      # A merge that cannot be published fails here with the reason, rather
+      # than skipping quietly or dying on a missing artifact further down.
+      - name: Check for signing key and Play credentials
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set, so no signed release bundle was built and there is nothing to publish. See README → Signing key."
+            exit 1
+          fi
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not set, so this build cannot be published. See README → Publishing to Google Play."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: permajournal-release-aab
+      - uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.permajournal.v3
+          releaseFiles: app-release.aab
+          tracks: ${{ vars.PLAY_TRACK || 'internal' }}
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+
   # The project page (site/) on GitHub Pages, showing the release just published.
+  # It also carries the privacy policy (site/privacy.html) that Google Play links to.
   # Needs Pages enabled once: Settings → Pages → Source: GitHub Actions.
   site:
     needs: build

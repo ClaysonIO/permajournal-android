@@ -5,3 +5,6 @@ dist
 .DS_Store
 public/models
 _site
+# Signing keys (see README, "Signing key"); never commit them.
+*.jks
+*.keystore

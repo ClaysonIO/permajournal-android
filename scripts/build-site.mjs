@@ -1,4 +1,5 @@
-// Builds the GitHub Pages site into _site/: copies site/ and fills in the
+// Builds the GitHub Pages site into _site/: copies site/ (the project page
+// and the privacy policy) and fills in the
 // repository name and the latest release (version, date, APK link and size).
 // REPO is "owner/name"; RELEASE is the JSON from
 // `gh release view --json tagName,publishedAt,url,assets`, or empty if there
@@ -35,9 +36,11 @@ if (release?.tagName) {
 
 await rm(out, { recursive: true, force: true });
 await cp(join(root, 'site'), out, { recursive: true });
-const html = (await readFile(join(out, 'index.html'), 'utf8'))
-  .replaceAll('__REPO__', repo)
-  .replace('<!-- LATEST -->', button)
-  .replace('<!-- LATEST_NOTE -->', note);
-await writeFile(join(out, 'index.html'), html);
+for (const page of ['index.html', 'privacy.html']) {
+  const html = (await readFile(join(out, page), 'utf8'))
+    .replaceAll('__REPO__', repo)
+    .replace('<!-- LATEST -->', button)
+    .replace('<!-- LATEST_NOTE -->', note);
+  await writeFile(join(out, page), html);
+}
 console.log(`Built _site for ${repo}${release?.tagName ? ` at ${release.tagName}` : ' (no release yet)'}`);
