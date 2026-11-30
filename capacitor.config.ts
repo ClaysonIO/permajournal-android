@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.permajournal.v3',
+  appId: 'com.permajournal.app',
   appName: 'Permajournal',
   webDir: 'dist',
   android: {

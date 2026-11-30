@@ -6,7 +6,7 @@ android {
     namespace = "com.permajournal.android"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.permajournal.v3"
+        applicationId "com.permajournal.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes a number that grows with every run, so each build installs

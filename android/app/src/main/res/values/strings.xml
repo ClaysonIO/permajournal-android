@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Permajournal</string>
     <string name="title_activity_main">Permajournal</string>
-    <string name="package_name">com.permajournal.v3</string>
-    <string name="custom_url_scheme">com.permajournal.v3</string>
+    <string name="package_name">com.permajournal.app</string>
+    <string name="custom_url_scheme">com.permajournal.app</string>
 </resources>

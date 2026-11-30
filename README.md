@@ -199,7 +199,7 @@ keystore) and `ANDROID_KEYSTORE_PASSWORD` before running Gradle.
 
 ## Publishing to Google Play
 
-The app's ID on Google Play is `com.permajournal.v3`. Every push to `main`
+The app's ID on Google Play is `com.permajournal.app`. Every push to `main`
 uploads the signed release bundle to the **internal** testing track. This
 needs a Google Cloud service account that Play Console allows to release:
 
