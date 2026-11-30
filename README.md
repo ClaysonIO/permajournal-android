@@ -150,7 +150,8 @@ npm run android:open  # build/run from Android Studio
 ```
 
 Every pull request runs the **Android APK** workflow, which uploads a test
-APK as a build artifact.
+APK as a build artifact (and, when the signing secrets are set, the release
+bundle `permajournal-release-aab`).
 
 ## Releases and project page
 
@@ -162,8 +163,11 @@ generated from the merged pull requests. The same number is the APK's
 
 The same workflow then deploys the project page in `site/` to GitHub Pages,
 with the latest release's version, date and download link filled in by
-`scripts/build-site.mjs`. Pages has to be enabled once: **Settings → Pages →
-Source: GitHub Actions**. While the repository is private, visitors who are
+`scripts/build-site.mjs`. The page includes the privacy policy
+(`site/privacy.html`, published at `<page URL>/privacy.html`), which is the
+URL to give Google Play. Pages has to be enabled once: **Settings → Pages →
+Source: GitHub Actions**, and `main` has to be allowed to deploy under
+**Settings → Environments → github-pages**. While the repository is private, visitors who are
 not signed in with access cannot open its releases.
 
 To preview the page locally: `node scripts/build-site.mjs` and open
@@ -172,7 +176,8 @@ To preview the page locally: `node scripts/build-site.mjs` and open
 ## Signing key
 
 So that each build installs as an update to the previous one, sign them all
-with the same key. Create it once:
+with the same key. That key is also the **upload key** Google Play registers
+on the first upload, so keep a backup. Create it once:
 
 ```sh
 keytool -genkeypair -v -keystore permajournal.jks -alias permajournal \
@@ -182,8 +187,52 @@ base64 -w0 permajournal.jks   # macOS: base64 -i permajournal.jks
 ```
 
 Then add two repository secrets: `ANDROID_KEYSTORE_BASE64` (the base64
-output) and `ANDROID_KEYSTORE_PASSWORD`. Keep `permajournal.jks` somewhere
-safe. If you lose it, the next install needs an uninstall first.
+output) and `ANDROID_KEYSTORE_PASSWORD`. If the key's alias is not
+`permajournal`, or its password differs from the keystore's, also set
+`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep `permajournal.jks`
+somewhere safe. If you lose it, the next install needs an uninstall first.
+
+Without the secrets the build still succeeds, with a warning: the APK is
+signed with a throwaway key and no release bundle is built. To sign a local
+build with the same key, export `ANDROID_KEYSTORE_FILE` (the path to the
+keystore) and `ANDROID_KEYSTORE_PASSWORD` before running Gradle.
+
+## Publishing to Google Play
+
+The app's ID on Google Play is `com.permajournal.app`. Every push to `main`
+uploads the signed release bundle to the **internal** testing track. This
+needs a Google Cloud service account that Play Console allows to release:
+
+1. In Google Cloud, enable the **Google Play Android Developer API** and
+   create a service account with a JSON key.
+2. In Play Console → **Users and permissions**, invite the service account's
+   email and give it **Release apps to testing tracks** (and **Release to
+   production** if you point it at production) for Permajournal.
+3. Add the JSON key's contents as the repository secret
+   `PLAY_SERVICE_ACCOUNT_JSON`.
+
+A merge that cannot be published (no signing key, or no service account)
+fails the `play` job with the reason. The GitHub release and the project page
+are still published.
+
+Two things the API cannot do for a brand-new app:
+
+- **The first bundle must be uploaded by hand.** Download
+  `permajournal-release-aab` from a workflow run and upload it in Play
+  Console → Testing → Internal testing → Create new release. After that, CI
+  uploads work.
+- **Until the app has passed its first review, releases must be drafts.**
+  Keep the repository variable `PLAY_RELEASE_STATUS` set to `draft` while the
+  app is still a draft in Play Console, and roll each release out from the
+  console. Delete the variable once the app is published.
+
+Repository variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PLAY_TRACK` | `internal` | Track to publish to, e.g. `alpha` (closed testing) or `production` |
+| `PLAY_RELEASE_STATUS` | `completed` | `completed`, `draft`, `inProgress` or `halted` |
+| `PLAY_CHANGES_NOT_SENT_FOR_REVIEW` | `false` | Set to `true` only if the `play` job fails with "Changes cannot be sent for review automatically"; you then send each change for review from Play Console. Remove it if the job fails with "Changes are sent for review automatically". |
 
 ## Layout
 
@@ -197,6 +246,6 @@ src/lib/lfs.ts      Git LFS batch API client, pointer files, .gitattributes rule
 src/lib/photos.ts   Adding photos, on-demand LFS download and caching
 src/lib/http.ts     Native (CORS-free) HTTP for github.com and LFS storage
 src/search/         On-device search: chunking, tokenizer, model, index, worker and its UI-side client
-site/               Project page for GitHub Pages (built by scripts/build-site.mjs)
+site/               Project page and privacy policy for GitHub Pages (built by scripts/build-site.mjs)
 src/ui/             Search, Journal (month bar + editor), Photos (masonry + zoom viewer), Years, History, Settings, sign-in, repo picker
 ```

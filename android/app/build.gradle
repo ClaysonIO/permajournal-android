@@ -1,13 +1,16 @@
 apply plugin: 'com.android.application'
 
 android {
+    // The Java namespace keeps the original package; only the applicationId
+    // has to match the package registered in Google Play.
     namespace = "com.permajournal.android"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.permajournal.android"
+        applicationId "com.permajournal.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI passes the run number so each build can install over the last one.
+        // CI passes a number that grows with every run, so each build installs
+        // over the last one and every Google Play upload is newer than the last.
         versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
         versionName "1.0.${System.getenv("VERSION_CODE") ?: "0"}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -18,23 +21,29 @@ android {
         }
     }
     // A fixed signing key (from the ANDROID_KEYSTORE_* secrets in CI) so every
-    // build is signed the same way and installs as an update. Without it,
-    // Gradle falls back to a throwaway per-machine debug key.
+    // build is signed the same way and installs as an update. It is also the
+    // upload key Google Play expects. Without it, debug builds fall back to a
+    // throwaway per-machine key and release builds are left unsigned.
+    def keystorePath = System.getenv("ANDROID_KEYSTORE_FILE")
+    def fixedKeystore = keystorePath && file(keystorePath).exists()
     signingConfigs {
-        debug {
-            def ks = System.getenv("ANDROID_KEYSTORE_FILE")
-            if (ks) {
-                storeFile file(ks)
+        if (fixedKeystore) {
+            fixed {
+                storeFile file(keystorePath)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "permajournal"
-                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
         }
     }
     buildTypes {
+        debug {
+            if (fixedKeystore) signingConfig signingConfigs.fixed
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (fixedKeystore) signingConfig signingConfigs.fixed
         }
     }
 }
